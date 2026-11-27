@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>生日大冒险 🎂</title>
+  <style>
+    /* 全局样式与字体设定 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #87CEFA 0%, #FFE4EC 100%);
+      font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Rounded Mplus 1c", system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    /* 游戏主容器 */
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 顶部状态栏 (HUD) */
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.3s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(255, 105, 150, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      border: 2px solid rgba(255, 182, 206, 0.7);
+      pointer-events: auto;
+      font-weight: 700;
+      color: #5c3a47;
+      font-size: 14px;
+    }
+
+    .hearts {
+      display: flex;
+      gap: 3px;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .heart {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s;
+    }
+
+    .heart.lost {
+      opacity: 0.25;
+      filter: grayscale(1);
+      transform: scale(0.8);
+    }
+
+    .stat-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    /* 进度条区域 */
+    .progress-container {
+      flex: 1;
+      max-width: 280px;
+      min-width: 90px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(255, 105, 150, 0.2);
+      border: 2px solid rgba(255, 182, 206, 0.7);
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1;
+      height: 10px;
+      background: #ffe0ea;
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff7eb3, #ffb84d);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    .progress-runner {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(-50%, -50%);
+      font-size: 16px;
+      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.15));
+      transition: left 0.1s linear;
+    }
+
+    .hud-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 182, 206, 0.8);
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 3px 10px rgba(255, 105, 150, 0.2);
+      font-size: 17px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, background 0.15s;
+      pointer-events: auto;
+    }
+
+    .hud-btn:hover {
+      background: #fff0f5;
+      transform: scale(1.08);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* 弹窗遮罩与精美玻璃拟态卡片 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(35, 15, 45, 0.25);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 40;
+      opacity: 1;
+      transition: opacity 0.35s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 28px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(255, 92, 141, 0.28), 0 0 0 4px rgba(255, 255, 255, 0.7);
+      border: 2px solid #ffc2d4;
+      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: #4a2c38;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.82) translateY(20px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .game-title {
+      font-size: 34px;
+      font-weight: 900;
+      background: linear-gradient(135deg, #ff4d8d, #ff9933);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      letter-spacing: 2px;
+      filter: drop-shadow(0 2px 4px rgba(255, 77, 141, 0.2));
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #8c5c6e;
+      margin-bottom: 20px;
+    }
+
+    .input-wrap {
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .input-wrap label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7d4c5f;
+      margin-bottom: 6px;
+      padding-left: 6px;
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 16px;
+      border-radius: 16px;
+      border: 2px solid #ffb3c9;
+      background: #fff9fb;
+      color: #4a2c38;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: inherit;
+    }
+
+    .name-input:focus {
+      border-color: #ff4d8d;
+      box-shadow: 0 0 0 4px rgba(255, 77, 141, 0.16);
+      background: #ffffff;
+    }
+
+    .controls-box {
+      background: #fff3f7;
+      border: 1.5px dashed #ffb3c9;
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 22px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #6b4353;
+      text-align: left;
+    }
+
+    .controls-box strong {
+      color: #e63973;
+    }
+
+    /* 糖果质感按钮 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 28px;
+      border: none;
+      border-radius: 999px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s;
+    }
+
+    .btn-primary {
+      width: 100%;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ff5e95 0%, #ff9944 100%);
+      box-shadow: 0 8px 20px rgba(255, 94, 149, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 12px 24px rgba(255, 94, 149, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      color: #e63973;
+      background: #fff0f5;
+      border: 2px solid #ffb3c9;
+      box-shadow: 0 4px 12px rgba(255, 105, 150, 0.15);
+    }
+
+    .btn-secondary:hover {
+      background: #ffe3ed;
+      transform: translateY(-1px);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* 通关贺卡元素 */
+    .wish-title {
+      font-size: 28px;
+      font-weight: 900;
+      color: #ff4785;
+      margin: 6px 0 10px;
+      line-height: 1.3;
+    }
+
+    .stars-row {
+      font-size: 36px;
+      margin: 8px 0 14px;
+      letter-spacing: 6px;
+      filter: drop-shadow(0 3px 6px rgba(255, 180, 0, 0.35));
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .result-item {
+      background: #fff5f8;
+      border: 1.5px solid #ffd1e0;
+      border-radius: 16px;
+      padding: 10px;
+    }
+
+    .result-label {
+      font-size: 12px;
+      color: #996678;
+      margin-bottom: 4px;
+    }
+
+    .result-value {
+      font-size: 22px;
+      font-weight: 900;
+      color: #ff528a;
+    }
+
+    /* 底部虚拟触屏按键 */
+    #touch-controls {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 25;
+      transition: opacity 0.3s ease;
+    }
+
+    #touch-controls.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .touch-left-group {
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    .touch-right-group {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 18px rgba(255, 90, 145, 0.25);
+      color: #d6336c;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.08s, background 0.08s;
+      touch-action: manipulation;
+    }
+
+    .touch-btn.jump-btn {
+      width: 74px;
+      height: 74px;
+      background: rgba(255, 118, 165, 0.65);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.9);
+      font-size: 20px;
+    }
+
+    .touch-btn.active {
+      transform: scale(0.9);
+      background: rgba(255, 94, 149, 0.85);
+      color: #ffffff;
+    }
+
+    /* 移动端自适应微调 */
+    @media (max-width: 640px) {
+      #hud {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        gap: 6px;
+      }
+      .hud-group {
+        padding: 5px 10px;
+        font-size: 12px;
+        gap: 6px;
+      }
+      .hearts {
+        font-size: 14px;
+      }
+      .progress-container {
+        padding: 5px 10px;
+        min-width: 70px;
+      }
+      .hud-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
+      }
+      .card {
+        padding: 22px 18px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .wish-title {
+        font-size: 23px;
+      }
+      .touch-btn {
+        width: 58px;
+        height: 58px;
+        font-size: 22px;
+      }
+      .touch-btn.jump-btn {
+        width: 68px;
+        height: 68px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- 主游戏画布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 顶部 HUD 状态栏 -->
+    <div id="hud" class="hidden">
+      <div class="hud-group">
+        <div class="hearts" id="hud-hearts" aria-label="生命值">
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+        </div>
+        <div class="stat-badge">🎁 <span id="hud-gifts">0/0</span></div>
+        <div class="stat-badge">⭐ <span id="hud-score">0</span></div>
+      </div>
+
+      <div class="progress-container" title="距离终点大蛋糕的进度">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+          <div class="progress-runner" id="progress-runner">🥳</div>
+        </div>
+        <span style="font-size:16px;">🎂</span>
+      </div>
+
+      <div style="display:flex; gap:6px;">
+        <button class="hud-btn" id="btn-sound" title="开关音效">🔊</button>
+        <button class="hud-btn" id="btn-restart" title="重新开始">🔄</button>
+      </div>
+    </div>
+
+    <!-- 底部虚拟触屏按键 -->
+    <div id="touch-controls" class="hidden">
+      <div class="touch-left-group">
+        <button class="touch-btn" id="touch-left" aria-label="向左移动">◀</button>
+        <button class="touch-btn" id="touch-right" aria-label="向右移动">▶</button>
+      </div>
+      <div class="touch-right-group">
+        <button class="touch-btn jump-btn" id="touch-jump" aria-label="跳跃">跳 ⬆</button>
+      </div>
+    </div>
+
+    <!-- 1. 开始界面弹窗 -->
+    <div class="overlay" id="start-overlay">
+      <div class="card">
+        <div style="font-size: 46px; margin-bottom: 4px;">🎂🎈🎉</div>
+        <h1 class="game-title">生日大冒险</h1>
+        <p class="subtitle">跨越甜蜜蛋糕世界，收集礼物，点亮终极生日蛋糕！</p>
+
+        <div class="input-wrap">
+          <label for="birthday-name">✨ 输入寿星的名字（选填）</label>
+          <input
+            type="text"
+            id="birthday-name"
+            class="name-input"
+            placeholder="默认：寿星"
+            maxlength="16"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="controls-box">
+          <div>🎮 <strong>移动：</strong>方向键 ← / → 或 A / D（触屏点底部按键）</div>
+          <div>🚀 <strong>跳跃：</strong>W / ↑ / 空格键，支持<strong>二段跳</strong>哦！</div>
+          <div>🎈 <strong>技巧：</strong>踩大气球可高高弹起，从上方可踩扁调皮小闹钟！</div>
+        </div>
+
+        <button class="btn btn-primary" id="btn-start">开始冒险 🎉</button>
+      </div>
+    </div>
+
+    <!-- 2. 失败重试弹窗 -->
+    <div class="overlay hidden" id="gameover-overlay">
+      <div class="card">
+        <div style="font-size: 48px; margin-bottom: 6px;">🥺💫</div>
+        <h2 class="wish-title" style="color:#ff6b8b;">差一点点就到啦！</h2>
+        <p class="subtitle">别灰心，生日大蛋糕还在终点等着你呢～</p>
+        <div class="result-grid">
+          <div class="result-item">
+            <div class="result-label">本次得分</div>
+            <div class="result-value" id="go-score">0</div>
+          </div>
+          <div class="result-item">
+            <div class="result-label">收集礼物</div>
+            <div class="result-value" id="go-gifts">0/0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btn-go-home">返回首页</button>
+          <button class="btn btn-primary" id="btn-go-retry">重新挑战 🔄</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 盛大通关庆祝贺卡弹窗 -->
+    <div class="overlay hidden" id="victory-overlay">
+      <div class="card">
+        <div style="font-size: 46px; margin-bottom: 2px;">🎊🎂🎊</div>
+        <h2 class="wish-title" id="victory-wish">祝 寿星 生日快乐！🎂</h2>
+        <p class="subtitle" style="margin-bottom: 8px;">愿你岁岁常欢愉，万事皆胜意，天天开心！</p>
+        <div class="stars-row" id="victory-stars">⭐⭐⭐</div>
+        <div class="result-grid">
+          <div class="result-item">
+            <div class="result-label">最终得分</div>
+            <div class="result-value" id="vic-score">0</div>
+          </div>
+          <div class="result-item">
+            <div class="result-label">收集礼物</div>
+            <div class="result-value" id="vic-gifts">0/0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btn-edit-name">修改寿星名字 ✏️</button>
+          <button class="btn btn-primary" id="btn-play-again">再玩一次 🎉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+       * 1. 纯 Web Audio API 合成音效引擎（零外部音频依赖）
+       * ===================================================================== */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.melodyTimers = [];
+        }
+
+        /** 初始化或恢复音频上下文（需在用户手势后调用） */
+        init() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume();
+            }
+          } catch (e) {
+            console.warn("Web Audio 初始化受限:", e);
+          }
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (!this.enabled) this.stopMelody();
+          return this.enabled;
+        }
+
+        stopMelody() {
+          this.melodyTimers.forEach(id => clearTimeout(id));
+          this.melodyTimers = [];
+        }
+
+        /** 播放单音工具 */
+        playTone(freq, duration, type = "sine", volume = 0.15, freqEnd = null, delay = 0) {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (freqEnd !== null) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {}
+        }
+
+        playJump() {
+          this.playTone(300, 0.14, "sine", 0.14, 580);
+        }
+
+        playDoubleJump() {
+          this.playTone(460, 0.12, "triangle", 0.14, 780);
+          this.playTone(620, 0.14, "sine", 0.1, 960, 0.05);
+        }
+
+        playCollectGift() {
+          this.playTone(659.25, 0.12, "sine", 0.15, null, 0);
+          this.playTone(880.0, 0.14, "sine", 0.15, null, 0.07);
+          this.playTone(1318.5, 0.22, "triangle", 0.14, null, 0.14);
+        }
+
+        playCollectCupcake() {
+          this.playTone(587.33, 0.1, "sine", 0.13, null, 0);
+          this.playTone(880.0, 0.16, "sine", 0.13, null, 0.06);
+        }
+
+        playBounce() {
+          this.playTone(220, 0.22, "sine", 0.18, 720);
+          this.playTone(330, 0.18, "triangle", 0.1, 880, 0.04);
+        }
+
+        playStomp() {
+          this.playTone(180, 0.1, "square", 0.1, 90);
+          this.playTone(520, 0.14, "sine", 0.14, 820, 0.04);
+        }
+
+        playHurt() {
+          this.playTone(280, 0.16, "sawtooth", 0.11, 140);
+          this.playTone(200, 0.22, "triangle", 0.12, 100, 0.08);
+        }
+
+        /** 抵达终点时演奏欢快的八音盒/电子琴版《生日快乐歌》 */
+        playHappyBirthday() {
+          this.stopMelody();
+          if (!this.enabled || !this.ctx) return;
+
+          // C 大调音符频率表
+          const N = {
+            G4: 392.00, A4: 440.00, B4: 493.88,
+            C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99,
+            C4: 261.63, F4: 349.23, G3: 196.00
+          };
+
+          // [主旋律频率, 节拍时长(秒), 伴奏低音(可选)]
+          const beat = 0.28;
+          const song = [
+            // 祝你生日快乐
+            [N.G4, 0.75 * beat, null],
+            [N.G4, 0.25 * beat, null],
+            [N.A4, 1.0 * beat, N.C4],
+            [N.G4, 1.0 * beat, null],
+            [N.C5, 1.0 * beat, N.C4],
+            [N.B4, 2.0 * beat, N.G3],
+
+            // 祝你生日快乐
+            [N.G4, 0.75 * beat, null],
+            [N.G4, 0.25 * beat, null],
+            [N.A4, 1.0 * beat, N.G3],
+            [N.G4, 1.0 * beat, null],
+            [N.D5, 1.0 * beat, N.G3],
+            [N.C5, 2.0 * beat, N.C4],
+
+            // 祝你生日快乐 (高潮)
+            [N.G4, 0.75 * beat, null],
+            [N.G4, 0.25 * beat, null],
+            [N.G5, 1.0 * beat, N.C4],
+            [N.E5, 1.0 * beat, null],
+            [N.C5, 1.0 * beat, N.F4],
+            [N.B4, 1.0 * beat, null],
+            [N.A4, 1.8 * beat, N.F4],
+
+            // 祝你生日快乐！
+            [N.F5, 0.75 * beat, null],
+            [N.F5, 0.25 * beat, null],
+            [N.E5, 1.0 * beat, N.C4],
+            [N.C5, 1.0 * beat, null],
+            [N.D5, 1.0 * beat, N.G3],
+            [N.C5, 2.5 * beat, N.C4]
+          ];
+
+          let elapsedMs = 100;
+          song.forEach(([freq, dur, bass]) => {
+            const timerId = setTimeout(() => {
+              if (!this.enabled) return;
+              // 清脆八音盒主音 + 泛音
+              this.playTone(freq, dur * 1.15, "triangle", 0.16);
+              this.playTone(freq * 2, dur * 0.6, "sine", 0.05);
+              if (bass) {
+                this.playTone(bass, dur * 1.4, "sine", 0.08);
+              }
+            }, elapsedMs);
+            this.melodyTimers.push(timerId);
+            elapsedMs += dur * 1000;
+          });
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =====================================================================
+       * 2. 画布与核心常量设定
+       * ===================================================================== */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // 使用固定逻辑高度（600px），保证手机与电脑上的跳跃手感与视野比例完全一致
+      const VIRTUAL_HEIGHT = 600;
+      let virtualWidth = 1000;
+      let scaleRatio = 1;
+
+      const WORLD_WIDTH = 4200;
+      const GOAL_X = 3920;
+      const GRAVITY = 1480;
+      const MOVE_SPEED = 275;
+      const JUMP_VELOCITY = -565;
+      const DOUBLE_JUMP_VELOCITY = -515;
+      const BOUNCE_VELOCITY = -830;
+
+      // DOM 引用
+      const hudEl = document.getElementById("hud");
+      const touchControlsEl = document.getElementById("touch-controls");
+      const startOverlay = document.getElementById("start-overlay");
+      const gameoverOverlay = document.getElementById("gameover-overlay");
+      const victoryOverlay = document.getElementById("victory-overlay");
+      const nameInput = document.getElementById("birthday-name");
+
+      const hudHearts = document.getElementById("hud-hearts").querySelectorAll(".heart");
+      const hudGifts = document.getElementById("hud-gifts");
+      const hudScore = document.getElementById("hud-score");
+      const progressFill = document.getElementById("progress-fill");
+      const progressRunner = document.getElementById("progress-runner");
+
+      const btnStart = document.getElementById("btn-start");
+      const btnSound = document.getElementById("btn-sound");
+      const btnRestart = document.getElementById("btn-restart");
+      const btnGoRetry = document.getElementById("btn-go-retry");
+      const btnGoHome = document.getElementById("btn-go-home");
+      const btnPlayAgain = document.getElementById("btn-play-again");
+      const btnEditName = document.getElementById("btn-edit-name");
+
+      /* =====================================================================
+       * 3. 响应式画布缩放处理
+       * ===================================================================== */
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        scaleRatio = h / VIRTUAL_HEIGHT;
+        virtualWidth = w / scaleRatio;
+        ctx.setTransform(dpr * scaleRatio, 0, 0, dpr * scaleRatio, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      /* =====================================================================
+       * 4. 游戏状态与输入管理
+       * ===================================================================== */
+      let gameState = "MENU"; // MENU | PLAYING | VICTORY | GAMEOVER
+      let birthdayName = "寿星";
+      let score = 0;
+      let giftsCollected = 0;
+      let totalGifts = 0;
+      let cameraX = 0;
+      let gameTime = 0;
+      let victoryTimer = 0;
+      let victoryCardShown = false;
+
+      const keys = {
+        left: false,
+        right: false,
+        jumpHeld: false
+      };
+
+      let jumpBufferTimer = 0; // 跳跃预输入缓冲，提升丝滑手感
+
+      function triggerJumpInput() {
+        sound.init();
+        if (gameState !== "PLAYING") return;
+        jumpBufferTimer = 0.12;
+        keys.jumpHeld = true;
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement === nameInput) {
+          if (e.key === "Enter") startGame();
+          return;
+        }
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", " "].includes(e.key) || e.code === "Space") {
+          e.preventDefault();
+        }
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+        if ((e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") && !e.repeat) {
+          triggerJumpInput();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+        if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.jumpHeld = false;
+      });
+
+      // 触屏虚拟按键绑定（同时支持触控与鼠标点击）
+      function bindVirtualButton(el, onDown, onUp) {
+        const down = (e) => {
+          e.preventDefault();
+          el.classList.add("active");
+          onDown();
+        };
+        const up = (e) => {
+          e.preventDefault();
+          el.classList.remove("active");
+          onUp();
+        };
+        el.addEventListener("touchstart", down, { passive: false });
+        el.addEventListener("touchend", up, { passive: false });
+        el.addEventListener("touchcancel", up, { passive: false });
+        el.addEventListener("mousedown", down);
+        el.addEventListener("mouseup", up);
+        el.addEventListener("mouseleave", up);
+      }
+
+      bindVirtualButton(
+        document.getElementById("touch-left"),
+        () => { keys.left = true; },
+        () => { keys.left = false; }
+      );
+      bindVirtualButton(
+        document.getElementById("touch-right"),
+        () => { keys.right = true; },
+        () => { keys.right = false; }
+      );
+      bindVirtualButton(
+        document.getElementById("touch-jump"),
+        () => { triggerJumpInput(); },
+        () => { keys.jumpHeld = false; }
+      );
+
+      /* =====================================================================
+       * 5. 关卡实体数据：地形、移动云朵、气球蹦床、礼物、敌人、陷阱、粒子
+       * ===================================================================== */
+      let player = null;
+      let grounds = [];        // 实心蛋糕地面
+      let platforms = [];      // 单向空中饼干/蛋糕平台
+      let movingClouds = [];   // 移动云朵平台
+      let trampolines = [];    // 弹跳大气球
+      let collectibles = [];   // 礼物盒 & 纸杯蛋糕
+      let enemies = [];        // 巡逻调皮小闹钟
+      let spikes = [];         // 尖刺糖果陷阱
+      let particles = [];      // 粒子特效
+      let floatingTexts = [];  // 得分飘字
+      let fireworks = [];      // 通关烟花
+      let confetti = [];       // 通关五彩纸屑
+      let bgClouds = [];       // 视差云朵
+      let bgBalloons = [];     // 视差气球
+
+      /** 初始化视差背景装饰 */
+      function initBackgroundDecor() {
+        bgClouds = [];
+        for (let i = 0; i < 16; i++) {
+          bgClouds.push({
+            x: i * 320 + Math.random() * 140,
+            y: 55 + Math.random() * 170,
+            scale: 0.65 + Math.random() * 0.7,
+            speed: 8 + Math.random() * 12
+          });
+        }
+
+        const balloonColors = ["#ff6b9d", "#ffd166", "#64dfdf", "#a084ff", "#ff8c69", "#7ae582"];
+        bgBalloons = [];
+        for (let i = 0; i < 22; i++) {
+          bgBalloons.push({
+            x: i * 240 + Math.random() * 120,
+            y: 90 + Math.random() * 230,
+            r: 16 + Math.random() * 12,
+            color: balloonColors[i % balloonColors.length],
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      /** 构建完整的 4200px 生日主题关卡 */
+      function buildLevel() {
+        score = 0;
+        giftsCollected = 0;
+        particles = [];
+        floatingTexts = [];
+        fireworks = [];
+        confetti = [];
+        victoryTimer = 0;
+        victoryCardShown = false;
+
+        // 玩家初始状态
+        player = {
+          x: 90,
+          y: 420,
+          w: 36,
+          h: 46,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          onGround: false,
+          jumpsLeft: 2,
+          coyoteTimer: 0,
+          hearts: 3,
+          invincibleTimer: 0,
+          scaleX: 1,
+          scaleY: 1,
+          runCycle: 0,
+          safeX: 90,
+          safeY: 420,
+          standingCloud: null
+        };
+
+        // 1. 实心蛋糕地面分段 (y = 500 ~ 620)
+        grounds = [
+          { x: 0, y: 500, w: 680, h: 140, color: "#f6c28b", frosting: "#fff8fb" },
+          { x: 800, y: 500, w: 560, h: 140, color: "#f2b880", frosting: "#ffe6f0" },
+          { x: 1490, y: 500, w: 520, h: 140, color: "#f6c28b", frosting: "#fff8fb" },
+          { x: 2450, y: 500, w: 560, h: 140, color: "#f2b880", frosting: "#ffe6f0" },
+          { x: 3140, y: 500, w: 320, h: 140, color: "#f6c28b", frosting: "#fff8fb" },
+          // 终点大蛋糕广场
+          { x: 3600, y: 490, w: 620, h: 150, color: "#f7c59f", frosting: "#fff0f5" }
+        ];
+
+        // 2. 空中奶油饼干平台（单向平台，下方可穿过，上方稳稳站立）
+        platforms = [
+          { x: 260, y: 410, w: 130, h: 24, frosting: "#ffd6e8" },
+          { x: 460, y: 340, w: 140, h: 24, frosting: "#fff5cc" },
+          { x: 930, y: 400, w: 150, h: 24, frosting: "#d9f5ff" },
+          { x: 1140, y: 320, w: 140, h: 24, frosting: "#ffd6e8" },
+          { x: 1620, y: 390, w: 130, h: 24, frosting: "#e2f8d8" },
+          { x: 1810, y: 290, w: 150, h: 24, frosting: "#ffd6e8" },
+          { x: 2560, y: 390, w: 140, h: 24, frosting: "#fff5cc" },
+          { x: 2770, y: 300, w: 150, h: 24, frosting: "#d9f5ff" },
+          { x: 3210, y: 370, w: 140, h: 24, frosting: "#ffd6e8" },
+          { x: 3430, y: 310, w: 130, h: 24, frosting: "#fff5cc" }
+        ];
+
+        // 3. 移动云朵平台（支持水平与垂直往返）
+        movingClouds = [
+          { x: 685, y: 430, w: 105, h: 26, baseX: 705, baseY: 430, rangeX: 35, rangeY: 0, speed: 1.8, phase: 0, prevX: 685, prevY: 430 },
+          { x: 1365, y: 400, w: 105, h: 26, baseX: 1375, baseY: 400, rangeX: 0, rangeY: 55, speed: 2.0, phase: 1.2, prevX: 1365, prevY: 400 },
+          { x: 2050, y: 420, w: 115, h: 26, baseX: 2110, baseY: 420, rangeX: 75, rangeY: 0, speed: 1.6, phase: 0.5, prevX: 2050, prevY: 420 },
+          { x: 2290, y: 360, w: 115, h: 26, baseX: 2330, baseY: 360, rangeX: 0, rangeY: 65, speed: 1.9, phase: 2.1, prevX: 2290, prevY: 360 },
+          { x: 3015, y: 420, w: 105, h: 26, baseX: 3030, baseY: 420, rangeX: 35, rangeY: 0, speed: 2.1, phase: 0.8, prevX: 3015, prevY: 420 }
+        ];
+
+        // 4. 弹跳大气球蹦床
+        trampolines = [
+          { x: 610, y: 460, r: 28, color: "#ff5e95", squash: 0 },
+          { x: 1550, y: 460, r: 28, color: "#ffb703", squash: 0 },
+          { x: 2495, y: 460, r: 28, color: "#38b6ff", squash: 0 },
+          { x: 3395, y: 460, r: 28, color: "#ff5e95", squash: 0 }
+        ];
+
+        // 5. 收集物：礼物盒 (gift) 与 纸杯蛋糕 (cupcake)
+        const giftCoords = [
+          [320, 368], [530, 298], [1000, 358], [1205, 278],
+          [1685, 348], [1885, 248], [2130, 355], [2340, 265],
+          [2630, 348], [2845, 258], [3280, 328], [3495, 268]
+        ];
+        const cupcakeCoords = [
+          [210, 462], [410, 462], [740, 380], [870, 462],
+          [1090, 462], [1425, 320], [1740, 462], [1930, 462],
+          [2220, 340], [2680, 462], [2910, 462], [3070, 370],
+          [3670, 445], [3730, 445]
+        ];
+
+        const giftColors = ["#ff4d8d", "#4ea8de", "#ff9f1c", "#9b5de5", "#2ec4b6"];
+        collectibles = [];
+        giftCoords.forEach(([x, y], idx) => {
+          collectibles.push({
+            type: "gift",
+            x, y,
+            r: 18,
+            color: giftColors[idx % giftColors.length],
+            collected: false,
+            phase: idx * 0.7
+          });
+        });
+        totalGifts = giftCoords.length;
+
+        cupcakeCoords.forEach(([x, y], idx) => {
+          collectibles.push({
+            type: "cupcake",
+            x, y,
+            r: 15,
+            collected: false,
+            phase: idx * 0.9
+          });
+        });
+
+        // 6. 巡逻的调皮小闹钟敌人
+        enemies = [
+          { x: 960, y: 462, w: 36, h: 38, minX: 840, maxX: 1180, vx: 75, alive: true, squashTimer: 0 },
+          { x: 1700, y: 462, w: 36, h: 38, minX: 1610, maxX: 1940, vx: -85, alive: true, squashTimer: 0 },
+          { x: 2700, y: 462, w: 36, h: 38, minX: 2560, maxX: 2940, vx: 90, alive: true, squashTimer: 0 },
+          { x: 3250, y: 462, w: 36, h: 38, minX: 3160, maxX: 3350, vx: 70, alive: true, squashTimer: 0 }
+        ];
+
+        // 7. 尖刺糖果陷阱
+        spikes = [
+          { x: 1255, y: 478, w: 48, h: 22 },
+          { x: 1875, y: 478, w: 48, h: 22 },
+          { x: 2815, y: 478, w: 48, h: 22 }
+        ];
+
+        cameraX = 0;
+        updateHUD();
+      }
+
+      /* =====================================================================
+       * 6. 粒子、飘字、烟花与彩纸特效系统
+       * ===================================================================== */
+      function spawnParticles(x, y, count, colors, speed = 170) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 60,
+            size: 3 + Math.random() * 4.5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            gravity: 380
+          });
+        }
+      }
+
+      function spawnFloatingText(x, y, text, color = "#ff4d8d") {
+        floatingTexts.push({
+          x, y, text, color,
+          vy: -65,
+          life: 0.9,
+          maxLife: 0.9
+        });
+      }
+
+      function launchFirework() {
+        const colors = ["#ff4d8d", "#ffd166", "#4cc9f0", "#72efdd", "#ff9f1c", "#c77dff"];
+        const cx = cameraX + virtualWidth * (0.15 + Math.random() * 0.7);
+        const cy = 90 + Math.random() * 210;
+        const baseColor = colors[Math.floor(Math.random() * colors.length)];
+        const count = 34;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+          const spd = 80 + Math.random() * 170;
+          fireworks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd,
+            color: Math.random() > 0.3 ? baseColor : "#ffffff",
+            size: 2.5 + Math.random() * 3,
+            life: 0.9 + Math.random() * 0.5,
+            maxLife: 1.4
+          });
+        }
+      }
+
+      function spawnConfettiBurst(count = 45) {
+        const colors = ["#ff4d8d", "#ffd166", "#4cc9f0", "#80ed99", "#ff9f1c", "#b5179e"];
+        for (let i = 0; i < count; i++) {
+          confetti.push({
+            x: cameraX + Math.random() * virtualWidth,
+            y: -20 - Math.random() * 180,
+            vx: (Math.random() - 0.5) * 80,
+            vy: 85 + Math.random() * 120,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 8,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+
+      /* =====================================================================
+       * 7. HUD 与界面流转控制
+       * ===================================================================== */
+      function updateHUD() {
+        if (!player) return;
+        hudHearts.forEach((el, idx) => {
+          el.classList.toggle("lost", idx >= player.hearts);
+        });
+        hudGifts.textContent = `${giftsCollected}/${totalGifts}`;
+        hudScore.textContent = score;
+
+        const progress = Math.max(0, Math.min(1, (player.x - 90) / (GOAL_X - 90)));
+        const pct = (progress * 100).toFixed(1) + "%";
+        progressFill.style.width = pct;
+        progressRunner.style.left = pct;
+      }
+
+      function startGame() {
+        sound.init();
+        const raw = nameInput.value.trim();
+        birthdayName = raw || "寿星";
+        buildLevel();
+        gameState = "PLAYING";
+
+        startOverlay.classList.add("hidden");
+        gameoverOverlay.classList.add("hidden");
+        victoryOverlay.classList.add("hidden");
+        hudEl.classList.remove("hidden");
+        touchControlsEl.classList.remove("hidden");
+      }
+
+      function triggerGameOver() {
+        gameState = "GAMEOVER";
+        sound.stopMelody();
+        document.getElementById("go-score").textContent = score;
+        document.getElementById("go-gifts").textContent = `${giftsCollected}/${totalGifts}`;
+        gameoverOverlay.classList.remove("hidden");
+        touchControlsEl.classList.add("hidden");
+      }
+
+      function triggerVictory() {
+        if (gameState === "VICTORY") return;
+        gameState = "VICTORY";
+        score += 300 + player.hearts * 100;
+        updateHUD();
+
+        // 播放生日快乐歌 + 全屏烟花彩纸
+        sound.playHappyBirthday();
+        launchFirework();
+        launchFirework();
+        spawnConfettiBurst(85);
+        touchControlsEl.classList.add("hidden");
+      }
+
+      function showVictoryCard() {
+        victoryCardShown = true;
+        document.getElementById("victory-wish").textContent = `祝 ${birthdayName} 生日快乐！🎂`;
+        document.getElementById("vic-score").textContent = score;
+        document.getElementById("vic-gifts").textContent = `${giftsCollected}/${totalGifts}`;
+
+        // 计算星级评价
+        let stars = 1;
+        const ratio = totalGifts > 0 ? giftsCollected / totalGifts : 1;
+        if (ratio >= 0.5 || player.hearts >= 2) stars = 2;
+        if (ratio >= 0.8 && player.hearts >= 2) stars = 3;
+        document.getElementById("victory-stars").textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+
+        victoryOverlay.classList.remove("hidden");
+      }
+
+      // 按钮事件监听
+      btnStart.addEventListener("click", startGame);
+      btnRestart.addEventListener("click", () => {
+        sound.stopMelody();
+        startGame();
+      });
+      btnGoRetry.addEventListener("click", startGame);
+      btnGoHome.addEventListener("click", () => {
+        gameoverOverlay.classList.add("hidden");
+        hudEl.classList.add("hidden");
+        startOverlay.classList.remove("hidden");
+        gameState = "MENU";
+      });
+      btnPlayAgain.addEventListener("click", () => {
+        sound.stopMelody();
+        startGame();
+      });
+      btnEditName.addEventListener("click", () => {
+        sound.stopMelody();
+        victoryOverlay.classList.add("hidden");
+        hudEl.classList.add("hidden");
+        startOverlay.classList.remove("hidden");
+        gameState = "MENU";
+        setTimeout(() => nameInput.focus(), 100);
+      });
+      btnSound.addEventListener("click", () => {
+        sound.init();
+        const on = sound.toggle();
+        btnSound.textContent = on ? "🔊" : "🔇";
+      });
+
+      /* =====================================================================
+       * 8. 物理更新与碰撞检测（稳定防穿墙）
+       * ===================================================================== */
+      function rectsOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function hurtPlayer(knockDir = -1) {
+        if (player.invincibleTimer > 0 || gameState !== "PLAYING") return;
+        player.hearts -= 1;
+        player.invincibleTimer = 1.8;
+        player.vy = -340;
+        player.vx = knockDir * 200;
+        sound.playHurt();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 14, ["#ff4d6d", "#ffb3c1", "#ffffff"], 180);
+        spawnFloatingText(player.x + player.w / 2, player.y - 10, "-1 ❤️", "#ff2a55");
+        updateHUD();
+
+        if (player.hearts <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      function update(dt) {
+        gameTime += dt;
+
+        // 背景云朵缓慢漂移
+        bgClouds.forEach(c => {
+          c.x += c.speed * dt;
+          if (c.x > WORLD_WIDTH * 0.5 + 800) c.x = -200;
+        });
+
+        // 菜单界面缓慢展示背景
+        if (gameState === "MENU") {
+          cameraX = (Math.sin(gameTime * 0.2) * 0.5 + 0.5) * 450;
+          return;
+        }
+
+        // 通关庆祝状态：持续放烟花、下彩纸，主角原地欢呼跳跃
+        if (gameState === "VICTORY") {
+          victoryTimer += dt;
+          if (Math.random() < dt * 2.2) launchFirework();
+          if (confetti.length < 110 && Math.random() < dt * 15) spawnConfettiBurst(6);
+          if (victoryTimer >= 1.1 && !victoryCardShown) {
+            showVictoryCard();
+          }
+
+          // 主角庆祝小跳
+          player.y = 490 - player.h - Math.abs(Math.sin(gameTime * 7)) * 28;
+          player.scaleX = 1 + Math.sin(gameTime * 14) * 0.06;
+          player.scaleY = 1 - Math.sin(gameTime * 14) * 0.06;
+          updateEffects(dt);
+          return;
+        }
+
+        if (gameState !== "PLAYING") {
+          updateEffects(dt);
+          return;
+        }
+
+        // --- A. 更新移动云朵平台 ---
+        movingClouds.forEach(c => {
+          c.prevX = c.x;
+          c.prevY = c.y;
+          c.x = c.baseX + Math.sin(gameTime * c.speed + c.phase) * c.rangeX;
+          c.y = c.baseY + Math.cos(gameTime * c.speed + c.phase) * c.rangeY;
+        });
+
+        // 若主角正站在移动云朵上，先跟随云朵同步位移
+        if (player.standingCloud) {
+          player.x += player.standingCloud.x - player.standingCloud.prevX;
+          player.y += player.standingCloud.y - player.standingCloud.prevY;
+        }
+
+        // --- B. 主角水平移动 ---
+        const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        if (moveDir !== 0) {
+          player.vx += moveDir * 1900 * dt;
+          player.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, player.vx));
+          player.facing = moveDir;
+          if (player.onGround) player.runCycle += dt * 14;
+        } else {
+          // 柔和摩擦减速
+          const friction = player.onGround ? 1800 : 650;
+          if (Math.abs(player.vx) <= friction * dt) {
+            player.vx = 0;
+          } else {
+            player.vx -= Math.sign(player.vx) * friction * dt;
+          }
+        }
+
+        // 水平位移 & 边界限制 & 实心块 X 轴碰撞
+        player.x += player.vx * dt;
+        if (player.x < 10) { player.x = 10; player.vx = 0; }
+        if (player.x + player.w > WORLD_WIDTH - 10) { player.x = WORLD_WIDTH - 10 - player.w; player.vx = 0; }
+
+        for (const g of grounds) {
+          if (rectsOverlap(player, g)) {
+            if (player.vx > 0) {
+              player.x = g.x - player.w;
+            } else if (player.vx < 0) {
+              player.x = g.x + g.w;
+            }
+            player.vx = 0;
+          }
+        }
+
+        // --- C. 跳跃与二段跳逻辑（含土狼时间与预输入缓冲） ---
+        if (player.onGround) {
+          player.coyoteTimer = 0.1;
+          player.jumpsLeft = 2;
+        } else {
+          player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+        }
+
+        if (jumpBufferTimer > 0) {
+          jumpBufferTimer -= dt;
+          if (player.coyoteTimer > 0) {
+            // 一段跳
+            player.vy = JUMP_VELOCITY;
+            player.onGround = false;
+            player.standingCloud = null;
+            player.coyoteTimer = 0;
+            player.jumpsLeft = 1;
+            jumpBufferTimer = 0;
+            player.scaleX = 0.82;
+            player.scaleY = 1.22;
+            sound.playJump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, 6, ["#ffffff", "#ffd6e8"], 90);
+          } else if (player.jumpsLeft > 0) {
+            // 二段跳
+            player.vy = DOUBLE_JUMP_VELOCITY;
+            player.jumpsLeft = 0;
+            jumpBufferTimer = 0;
+            player.scaleX = 0.8;
+            player.scaleY = 1.25;
+            sound.playDoubleJump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, 10, ["#ffd166", "#ff85a1", "#ffffff"], 130);
+          }
+        }
+
+        // --- D. 重力与 Y 轴碰撞检测 ---
+        const prevBottom = player.y + player.h;
+        const wasOnGround = player.onGround;
+        player.vy = Math.min(920, player.vy + GRAVITY * dt);
+        player.y += player.vy * dt;
+        player.onGround = false;
+        player.standingCloud = null;
+
+        // 1) 实心蛋糕地面碰撞
+        for (const g of grounds) {
+          if (rectsOverlap(player, g)) {
+            if (player.vy >= 0) {
+              player.y = g.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              // 记录最近的安全复活点（远离边缘）
+              if (player.x > g.x + 25 && player.x + player.w < g.x + g.w - 25) {
+                player.safeX = player.x;
+                player.safeY = g.y - player.h - 4;
+              }
+            } else {
+              player.y = g.y + g.h;
+              player.vy = 0;
+            }
+          }
+        }
+
+        // 2) 单向饼干平台碰撞（仅下落且脚底原本在平台上方时触发）
+        if (player.vy >= 0) {
+          for (const p of platforms) {
+            const horizOverlap = player.x + player.w - 4 > p.x && player.x + 4 < p.x + p.w;
+            if (horizOverlap && prevBottom <= p.y + 8 && player.y + player.h >= p.y) {
+              player.y = p.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+            }
+          }
+
+          // 3) 移动云朵平台碰撞
+          for (const c of movingClouds) {
+            const horizOverlap = player.x + player.w - 4 > c.x && player.x + 4 < c.x + c.w;
+            if (horizOverlap && prevBottom <= c.y + 12 && player.y + player.h >= c.y) {
+              player.y = c.y - player.h;
+              player.vy = 0;
+              player.onGround = true;
+              player.standingCloud = c;
+            }
+          }
+        }
+
+        // 落地压缩感恢复动画
+        if (!wasOnGround && player.onGround) {
+          player.scaleX = 1.24;
+          player.scaleY = 0.78;
+          spawnParticles(player.x + player.w / 2, player.y + player.h, 5, ["#fff0f5", "#ffd6e8"], 70);
+        }
+        player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 14);
+        player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 14);
+
+        if (player.invincibleTimer > 0) {
+          player.invincibleTimer = Math.max(0, player.invincibleTimer - dt);
+        }
+
+        // --- E. 弹跳大气球检测 ---
+        trampolines.forEach(t => {
+          t.squash += (0 - t.squash) * Math.min(1, dt * 10);
+          const px = player.x + player.w / 2;
+          const py = player.y + player.h;
+          const dx = px - t.x;
+          const dy = py - (t.y - t.r * 0.4);
+          if (player.vy >= -40 && Math.abs(dx) < t.r + 14 && Math.abs(dy) < t.r + 10) {
+            player.vy = BOUNCE_VELOCITY;
+            player.onGround = false;
+            player.jumpsLeft = 1; // 弹起后依然允许空中再二段跳一次
+            player.scaleX = 0.76;
+            player.scaleY = 1.3;
+            t.squash = 0.42;
+            sound.playBounce();
+            spawnParticles(t.x, t.y - t.r, 12, [t.color, "#ffffff", "#ffd166"], 160);
+          }
+        });
+
+        // --- F. 收集礼物与纸杯蛋糕 ---
+        const pCenterX = player.x + player.w / 2;
+        const pCenterY = player.y + player.h / 2;
+        for (const item of collectibles) {
+          if (item.collected) continue;
+          const dist = Math.hypot(pCenterX - item.x, pCenterY - item.y);
+          if (dist < item.r + 22) {
+            item.collected = true;
+            if (item.type === "gift") {
+              giftsCollected += 1;
+              score += 100;
+              sound.playCollectGift();
+              spawnParticles(item.x, item.y, 16, [item.color, "#ffd166", "#ffffff"], 180);
+              spawnFloatingText(item.x, item.y - 12, "🎁 +100", "#ff4d8d");
+            } else {
+              score += 50;
+              sound.playCollectCupcake();
+              spawnParticles(item.x, item.y, 10, ["#ffb3c9", "#fff5cc", "#ffffff"], 130);
+              spawnFloatingText(item.x, item.y - 12, "🧁 +50", "#ff9933");
+            }
+            updateHUD();
+          }
+        }
+
+        // --- G. 调皮小闹钟巡逻与踩踏判定 ---
+        for (const en of enemies) {
+          if (!en.alive) {
+            if (en.squashTimer > 0) en.squashTimer -= dt;
+            continue;
+          }
+          en.x += en.vx * dt;
+          if (en.x < en.minX) { en.x = en.minX; en.vx = Math.abs(en.vx); }
+          if (en.x + en.w > en.maxX) { en.x = en.maxX - en.w; en.vx = -Math.abs(en.vx); }
+
+          if (rectsOverlap(player, en)) {
+            // 判断是否从上方踩扁（下落中且脚部位于敌人上半身）
+            const isStomp = player.vy > 0 && prevBottom <= en.y + en.h * 0.55;
+            if (isStomp) {
+              en.alive = false;
+              en.squashTimer = 0.5;
+              player.vy = -440;
+              player.jumpsLeft = 1;
+              score += 150;
+              sound.playStomp();
+              spawnParticles(en.x + en.w / 2, en.y + en.h / 2, 16, ["#ffd166", "#ff6b6b", "#ffffff"], 180);
+              spawnFloatingText(en.x + en.w / 2, en.y - 10, "踩扁闹钟 +150!", "#ff9933");
+              updateHUD();
+            } else {
+              const dir = pCenterX < en.x + en.w / 2 ? -1 : 1;
+              hurtPlayer(dir);
+            }
+          }
+        }
+
+        // --- H. 尖刺糖果陷阱判定 ---
+        for (const sp of spikes) {
+          // 稍微缩小碰撞箱让玩家感觉更公平
+          const hitbox = { x: sp.x + 6, y: sp.y + 6, w: sp.w - 12, h: sp.h - 6 };
+          if (rectsOverlap(player, hitbox)) {
+            const dir = pCenterX < sp.x + sp.w / 2 ? -1 : 1;
+            hurtPlayer(dir);
+          }
+        }
+
+        // --- I. 掉落出屏幕判定 ---
+        if (player.y > VIRTUAL_HEIGHT + 70) {
+          player.hearts -= 1;
+          sound.playHurt();
+          updateHUD();
+          if (player.hearts <= 0) {
+            triggerGameOver();
+          } else {
+            player.x = player.safeX;
+            player.y = player.safeY - 20;
+            player.vx = 0;
+            player.vy = 0;
+            player.invincibleTimer = 1.8;
+            spawnFloatingText(player.x + 18, player.y - 12, "回到安全点!", "#ff5e95");
+          }
+        }
+
+        // --- J. 触碰终点巨型生日蛋糕 ---
+        if (player.x + player.w >= GOAL_X - 20) {
+          triggerVictory();
+        }
+
+        // --- K. 平滑横版镜头跟随 ---
+        const targetCamX = Math.max(0, Math.min(WORLD_WIDTH - virtualWidth, player.x - virtualWidth * 0.35));
+        cameraX += (targetCamX - cameraX) * Math.min(1, dt * 7);
+
+        updateHUD();
+        updateEffects(dt);
+      }
+
+      function updateEffects(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vy += p.gravity * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const fw = fireworks[i];
+          fw.vx *= 0.97;
+          fw.vy = fw.vy * 0.97 + 120 * dt;
+          fw.x += fw.vx * dt;
+          fw.y += fw.vy * dt;
+          fw.life -= dt;
+          if (fw.life <= 0) fireworks.splice(i, 1);
+        }
+
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const cf = confetti[i];
+          cf.x += (cf.vx + Math.sin(gameTime * 4 + cf.rot) * 35) * dt;
+          cf.y += cf.vy * dt;
+          cf.rot += cf.vRot * dt;
+          if (cf.y > VIRTUAL_HEIGHT + 30) confetti.splice(i, 1);
+        }
+      }
+
+      /* =====================================================================
+       * 9. 精美节日画风渲染模块
+       * ===================================================================== */
+      function drawRoundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      /** 绘制柔和渐变天空、视差云朵、彩旗与气球 */
+      function drawBackground() {
+        // 渐变天空
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+        skyGrad.addColorStop(0, "#7dd3fc");
+        skyGrad.addColorStop(0.55, "#e0f2fe");
+        skyGrad.addColorStop(1, "#ffe4f0");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, virtualWidth, VIRTUAL_HEIGHT);
+
+        // 远景柔和山丘 (0.15x 视差)
+        ctx.save();
+        const hillShift = -(cameraX * 0.15) % 600;
+        ctx.fillStyle = "rgba(255, 209, 228, 0.55)";
+        for (let x = hillShift - 600; x < virtualWidth + 600; x += 600) {
+          ctx.beginPath();
+          ctx.moveTo(x, VIRTUAL_HEIGHT);
+          ctx.quadraticCurveTo(x + 150, 390, x + 300, VIRTUAL_HEIGHT);
+          ctx.quadraticCurveTo(x + 450, 420, x + 600, VIRTUAL_HEIGHT);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 视差云朵 (0.2x)
+        bgClouds.forEach(c => {
+          const sx = c.x - cameraX * 0.2;
+          if (sx < -140 || sx > virtualWidth + 140) return;
+          ctx.save();
+          ctx.translate(sx, c.y);
+          ctx.scale(c.scale, c.scale);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.arc(24, -10, 32, 0, Math.PI * 2);
+          ctx.arc(54, -4, 24, 0, Math.PI * 2);
+          ctx.arc(26, 10, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 视差飘浮气球 (0.35x)
+        bgBalloons.forEach(b => {
+          const sx = b.x - cameraX * 0.35;
+          if (sx < -60 || sx > virtualWidth + 60) return;
+          const by = b.y + Math.sin(gameTime * 1.8 + b.phase) * 12;
+          ctx.save();
+          // 细绳
+          ctx.strokeStyle = "rgba(180, 120, 145, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, by + b.r);
+          ctx.quadraticCurveTo(sx + Math.sin(gameTime * 2 + b.phase) * 8, by + b.r + 22, sx, by + b.r + 45);
+          ctx.stroke();
+
+          // 气球本体
+          ctx.fillStyle = b.color;
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.ellipse(sx, by, b.r * 0.85, b.r, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 高光
+          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          ctx.beginPath();
+          ctx.ellipse(sx - b.r * 0.28, by - b.r * 0.3, b.r * 0.18, b.r * 0.32, -0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 视差彩色三角彩旗 (0.45x)
+        const flagColors = ["#ff5e95", "#ffd166", "#4cc9f0", "#80ed99", "#c77dff"];
+        const flagSpacing = 36;
+        const buntingOffset = -(cameraX * 0.45) % (flagSpacing * 5);
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 130, 170, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = -50; x <= virtualWidth + 50; x += 20) {
+          const y = 34 + Math.sin((x + cameraX * 0.45) * 0.015) * 14;
+          if (x === -50) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        for (let i = -2; i < virtualWidth / flagSpacing + 4; i++) {
+          const x = buntingOffset + i * flagSpacing;
+          const y = 34 + Math.sin((x + cameraX * 0.45) * 0.015) * 14;
+          ctx.fillStyle = flagColors[((i % 5) + 5) % 5];
+          ctx.beginPath();
+          ctx.moveTo(x - 12, y);
+          ctx.lineTo(x + 12, y);
+          ctx.lineTo(x, y + 24);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /** 绘制奶油蛋糕地面与饼干平台 */
+      function drawPlatforms() {
+        // 实心蛋糕地面
+        grounds.forEach(g => {
+          if (g.x + g.w < cameraX - 50 || g.x > cameraX + virtualWidth + 50) return;
+
+          // 蛋糕海绵底层
+          ctx.fillStyle = g.color;
+          drawRoundedRect(g.x, g.y, g.w, g.h, [18, 18, 0, 0]);
+          ctx.fill();
+
+          // 夹心果酱层
+          ctx.fillStyle = "#ff9ebb";
+          ctx.fillRect(g.x + 4, g.y + 42, g.w - 8, 12);
+
+          // 顶部波浪奶油糖霜
+          ctx.fillStyle = g.frosting;
+          drawRoundedRect(g.x - 2, g.y - 2, g.w + 4, 22, [14, 14, 6, 6]);
+          ctx.fill();
+
+          ctx.beginPath();
+          for (let sx = g.x + 12; sx < g.x + g.w - 6; sx += 28) {
+            ctx.arc(sx, g.y + 18, 14, 0, Math.PI);
+          }
+          ctx.fill();
+
+          // 彩色糖针装饰
+          const sprinkleColors = ["#ff4d8d", "#4cc9f0", "#ffd166", "#80ed99"];
+          for (let sx = g.x + 20; sx < g.x + g.w - 20; sx += 34) {
+            ctx.fillStyle = sprinkleColors[Math.floor(sx) % sprinkleColors.length];
+            ctx.save();
+            ctx.translate(sx, g.y + 10);
+            ctx.rotate((sx % 7) * 0.4);
+            drawRoundedRect(-5, -2, 10, 4, 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        // 空中奶油饼干平台
+        platforms.forEach(p => {
+          if (p.x + p.w < cameraX - 50 || p.x > cameraX + virtualWidth + 50) return;
+          // 阴影
+          ctx.fillStyle = "rgba(210, 120, 150, 0.2)";
+          drawRoundedRect(p.x + 3, p.y + 6, p.w, p.h, 12);
+          ctx.fill();
+
+          // 饼干底
+          ctx.fillStyle = "#e8a87c";
+          drawRoundedRect(p.x, p.y, p.w, p.h, 12);
+          ctx.fill();
+
+          // 糖霜顶
+          ctx.fillStyle = p.frosting;
+          drawRoundedRect(p.x, p.y, p.w, 12, [12, 12, 5, 5]);
+          ctx.fill();
+        });
+
+        // 移动云朵平台
+        movingClouds.forEach(c => {
+          if (c.x + c.w < cameraX - 60 || c.x > cameraX + virtualWidth + 60) return;
+          ctx.save();
+          ctx.fillStyle = "#ffffff";
+          ctx.shadowColor = "rgba(130, 180, 240, 0.35)";
+          ctx.shadowBlur = 10;
+          drawRoundedRect(c.x, c.y, c.w, c.h, 14);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(c.x + 24, c.y + 4, 16, 0, Math.PI * 2);
+          ctx.arc(c.x + c.w / 2, c.y - 2, 20, 0, Math.PI * 2);
+          ctx.arc(c.x + c.w - 24, c.y + 4, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          // 可爱微笑表情
+          ctx.fillStyle = "#7a9cc6";
+          ctx.beginPath();
+          ctx.arc(c.x + c.w / 2 - 10, c.y + 11, 2.5, 0, Math.PI * 2);
+          ctx.arc(c.x + c.w / 2 + 10, c.y + 11, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#7a9cc6";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(c.x + c.w / 2, c.y + 12, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      /** 绘制大气球蹦床 */
+      function drawTrampolines() {
+        trampolines.forEach(t => {
+          if (t.x < cameraX - 60 || t.x > cameraX + virtualWidth + 60) return;
+          ctx.save();
+          ctx.translate(t.x, t.y);
+
+          // 底部固定绳
+          ctx.strokeStyle = "#d97a96";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, t.r * 0.7);
+          ctx.lineTo(0, 42);
+          ctx.stroke();
+
+          // 弹性压缩形变
+          const sx = 1 + t.squash * 0.5;
+          const sy = 1 - t.squash * 0.45;
+          ctx.scale(sx, sy);
+
+          ctx.fillStyle = t.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, t.r * 1.05, t.r * 0.92, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 气球高光与向上箭头提示
+          ctx.fillStyle = "rgba(255,255,255,0.45)";
+          ctx.beginPath();
+          ctx.ellipse(-9, -9, 7, 11, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(-7, 2);
+          ctx.lineTo(0, -6);
+          ctx.lineTo(7, 2);
+          ctx.stroke();
+
+          ctx.restore();
+        });
+      }
+
+      /** 绘制礼物盒与纸杯蛋糕 */
+      function drawCollectibles() {
+        collectibles.forEach(item => {
+          if (item.collected) return;
+          if (item.x < cameraX - 50 || item.x > cameraX + virtualWidth + 50) return;
+
+          const bob = Math.sin(gameTime * 3.5 + item.phase) * 6;
+          ctx.save();
+          ctx.translate(item.x, item.y + bob);
+
+          if (item.type === "gift") {
+            // 发光光晕
+            ctx.fillStyle = "rgba(255, 225, 130, 0.35)";
+            ctx.beginPath();
+            ctx.arc(0, 0, 23 + Math.sin(gameTime * 6 + item.phase) * 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 礼物盒主体
+            ctx.fillStyle = item.color;
+            drawRoundedRect(-15, -13, 30, 26, 5);
+            ctx.fill();
+
+            // 丝带
+            ctx.fillStyle = "#ffd166";
+            ctx.fillRect(-3.5, -13, 7, 26);
+            ctx.fillRect(-15, -3.5, 30, 7);
+
+            // 蝴蝶结
+            ctx.strokeStyle = "#ffd166";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(-6, -16, 6, 4, -0.4, 0, Math.PI * 2);
+            ctx.ellipse(6, -16, 6, 4, 0.4, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            // 纸杯蛋糕托
+            ctx.fillStyle = "#f4a261";
+            ctx.beginPath();
+            ctx.moveTo(-11, 2);
+            ctx.lineTo(11, 2);
+            ctx.lineTo(8, 14);
+            ctx.lineTo(-8, 14);
+            ctx.closePath();
+            ctx.fill();
+
+            // 奶油顶
+            ctx.fillStyle = "#ffcad4";
+            ctx.beginPath();
+            ctx.arc(-6, 1, 8, 0, Math.PI * 2);
+            ctx.arc(6, 1, 8, 0, Math.PI * 2);
+            ctx.arc(0, -5, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 小樱桃
+            ctx.fillStyle = "#ff2a55";
+            ctx.beginPath();
+            ctx.arc(0, -14, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+
+      /** 绘制尖刺糖果陷阱 */
+      function drawSpikes() {
+        spikes.forEach(sp => {
+          if (sp.x + sp.w < cameraX - 50 || sp.x > cameraX + virtualWidth + 50) return;
+          const count = 3;
+          const sw = sp.w / count;
+          for (let i = 0; i < count; i++) {
+            const sx = sp.x + i * sw;
+            ctx.beginPath();
+            ctx.moveTo(sx, sp.y + sp.h);
+            ctx.lineTo(sx + sw / 2, sp.y);
+            ctx.lineTo(sx + sw, sp.y + sp.h);
+            ctx.closePath();
+            ctx.fillStyle = i % 2 === 0 ? "#ff4d6d" : "#ff758f";
+            ctx.fill();
+
+            // 白色糖果条纹
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx + sw * 0.28, sp.y + sp.h * 0.55);
+            ctx.lineTo(sx + sw * 0.72, sp.y + sp.h * 0.55);
+            ctx.stroke();
+          }
+        });
+      }
+
+      /** 绘制调皮小闹钟敌人 */
+      function drawEnemies() {
+        enemies.forEach(en => {
+          if (!en.alive && en.squashTimer <= 0) return;
+          if (en.x + en.w < cameraX - 60 || en.x > cameraX + virtualWidth + 60) return;
+
+          ctx.save();
+          const cx = en.x + en.w / 2;
+          const cy = en.y + en.h / 2;
+          ctx.translate(cx, en.y + en.h);
+
+          if (!en.alive) {
+            ctx.scale(1.35, 0.35);
+          } else {
+            // 走路摇摆动画
+            ctx.rotate(Math.sin(gameTime * 12) * 0.08);
+          }
+
+          ctx.translate(0, -en.h / 2);
+
+          // 顶部两个小铃铛
+          ctx.fillStyle = "#ffd166";
+          ctx.beginPath();
+          ctx.arc(-12, -16, 7, 0, Math.PI * 2);
+          ctx.arc(12, -16, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 闹钟圆壳
+          ctx.fillStyle = "#ff595e";
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 白色表盘
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 调皮眉毛与眼睛
+          ctx.fillStyle = "#333333";
+          ctx.beginPath();
+          ctx.arc(-5, -2, 2.4, 0, Math.PI * 2);
+          ctx.arc(5, -2, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#ff595e";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-9, -7);
+          ctx.lineTo(-2, -5);
+          ctx.moveTo(9, -7);
+          ctx.lineTo(2, -5);
+          ctx.stroke();
+
+          // 指针嘴巴
+          ctx.strokeStyle = "#333333";
+          ctx.beginPath();
+          ctx.moveTo(-4, 5);
+          ctx.lineTo(0, 3);
+          ctx.lineTo(4, 5);
+          ctx.stroke();
+
+          ctx.restore();
+        });
+      }
+
+      /** 绘制终点：彩带拱门与多层巨型发光生日蛋糕 */
+      function drawGoalCake() {
+        const baseX = GOAL_X + 60;
+        const baseY = 490;
+        if (baseX < cameraX - 240 || baseX > cameraX + virtualWidth + 240) return;
+
+        ctx.save();
+
+        // 1. 华丽彩带拱门
+        ctx.strokeStyle = "#ff6b9d";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(baseX, baseY, 135, Math.PI, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.arc(baseX, baseY, 135, Math.PI, 0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 拱门顶部横幅标牌
+        ctx.fillStyle = "#ff4d8d";
+        drawRoundedRect(baseX - 88, baseY - 165, 176, 36, 18);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 16px 'PingFang SC', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🎉 生日快乐终点 🎉", baseX, baseY - 146);
+
+        // 2. 底层巨型蛋糕
+        ctx.fillStyle = "#ffd6e8";
+        drawRoundedRect(baseX - 76, baseY - 56, 152, 56, [14, 14, 4, 4]);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        drawRoundedRect(baseX - 78, baseY - 58, 156, 16, 8);
+        ctx.fill();
+
+        // 中层蛋糕
+        ctx.fillStyle = "#fff3b0";
+        drawRoundedRect(baseX - 54, baseY - 102, 108, 46, [12, 12, 4, 4]);
+        ctx.fill();
+        ctx.fillStyle = "#ff9ebb";
+        drawRoundedRect(baseX - 56, baseY - 104, 112, 14, 7);
+        ctx.fill();
+
+        // 顶层蛋糕
+        ctx.fillStyle = "#bde0fe";
+        drawRoundedRect(baseX - 34, baseY - 138, 68, 36, [10, 10, 4, 4]);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        drawRoundedRect(baseX - 36, baseY - 140, 72, 12, 6);
+        ctx.fill();
+
+        // 3. 顶部发光蜡烛（3 支）
+        const candleOffsets = [-18, 0, 18];
+        candleOffsets.forEach((ox, idx) => {
+          const cx = baseX + ox;
+          const cy = baseY - 140;
+          ctx.fillStyle = idx === 1 ? "#ff4d8d" : "#4cc9f0";
+          ctx.fillRect(cx - 3.5, cy - 22, 7, 22);
+
+          // 摇曳烛火与光晕
+          const flicker = Math.sin(gameTime * 14 + idx * 2) * 2;
+          const glow = ctx.createRadialGradient(cx, cy - 28, 2, cx, cy - 28, 18);
+          glow.addColorStop(0, "rgba(255, 230, 100, 0.9)");
+          glow.addColorStop(1, "rgba(255, 180, 50, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 28, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffb703";
+          ctx.beginPath();
+          ctx.ellipse(cx + flicker * 0.3, cy - 28, 4.5, 7.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 26, 2, 3.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      /** 绘制戴着彩色生日尖顶帽的可爱主角 */
+      function drawPlayer() {
+        if (!player) return;
+        // 受伤无敌闪烁效果
+        if (player.invincibleTimer > 0 && Math.floor(gameTime * 16) % 2 === 0) {
+          return;
+        }
+
+        ctx.save();
+        const footX = player.x + player.w / 2;
+        const footY = player.y + player.h;
+        ctx.translate(footX, footY);
+        ctx.scale(player.facing * player.scaleX, player.scaleY);
+
+        // 跑步摆腿动画
+        const legSwing = player.onGround && Math.abs(player.vx) > 20 ? Math.sin(player.runCycle) * 7 : 0;
+
+        // 小脚
+        ctx.fillStyle = "#ff5e95";
+        drawRoundedRect(-11 + legSwing, -8, 10, 8, 4);
+        ctx.fill();
+        drawRoundedRect(2 - legSwing, -8, 10, 8, 4);
+        ctx.fill();
+
+        // 圆润可爱的身体
+        ctx.fillStyle = "#ff85a1";
+        drawRoundedRect(-15, -30, 30, 24, 12);
+        ctx.fill();
+
+        // 白色小肚皮装饰
+        ctx.fillStyle = "#fff0f5";
+        ctx.beginPath();
+        ctx.ellipse(2, -17, 9, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 圆圆的头部
+        ctx.fillStyle = "#ffe5d9";
+        ctx.beginPath();
+        ctx.arc(0, -34, 16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 粉红腮红
+        ctx.fillStyle = "rgba(255, 110, 150, 0.45)";
+        ctx.beginPath();
+        ctx.ellipse(9, -31, 4, 2.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(-4, -31, 3.5, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 灵动眼睛（跳跃时变成开心弯弯眼）
+        ctx.fillStyle = "#3d2631";
+        ctx.strokeStyle = "#3d2631";
+        ctx.lineWidth = 2.2;
+        if (!player.onGround && player.vy < 0) {
+          // 开心弧形眼
+          ctx.beginPath();
+          ctx.arc(6, -35, 3, Math.PI, 0);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(6, -35, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          // 眼神高光
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(7, -36, 1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 微笑小嘴
+        ctx.beginPath();
+        ctx.arc(5, -30, 3.5, 0.1 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        // 彩色生日尖顶帽！
+        ctx.save();
+        ctx.translate(-1, -46);
+        ctx.rotate(-0.12);
+        ctx.fillStyle = "#4cc9f0";
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(12, 0);
+        ctx.lineTo(0, -24);
+        ctx.closePath();
+        ctx.fill();
+
+        // 帽子上的彩色斜纹
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-7, -7);
+        ctx.lineTo(7, -7);
+        ctx.moveTo(-4, -14);
+        ctx.lineTo(4, -14);
+        ctx.stroke();
+
+        // 帽顶毛绒小球
+        ctx.fillStyle = "#ff4d8d";
+        ctx.beginPath();
+        ctx.arc(0, -25, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      /** 绘制粒子、得分飘字、烟花与彩纸 */
+      function drawEffects() {
+        // 普通爆发粒子
+        particles.forEach(p => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 得分飘字
+        floatingTexts.forEach(ft => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.font = "900 17px 'PingFang SC', sans-serif";
+          ctx.textAlign = "center";
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+
+        // 烟花火花
+        fireworks.forEach(fw => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, fw.life / fw.maxLife);
+          ctx.fillStyle = fw.color;
+          ctx.shadowColor = fw.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(fw.x, fw.y, fw.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 五彩纸屑
+        confetti.forEach(cf => {
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.rot);
+          ctx.fillStyle = cf.color;
+          ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
+          ctx.restore();
+        });
+      }
+
+      /** 总渲染函数 */
+      function render() {
+        ctx.clearRect(0, 0, virtualWidth, VIRTUAL_HEIGHT);
+
+        drawBackground();
+
+        ctx.save();
+        ctx.translate(-cameraX, 0);
+
+        drawPlatforms();
+        drawTrampolines();
+        drawSpikes();
+        drawCollectibles();
+        drawGoalCake();
+        drawEnemies();
+        if (gameState !== "MENU") {
+          drawPlayer();
+        }
+        drawEffects();
+
+        ctx.restore();
+      }
+
+      /* =====================================================================
+       * 10. 主循环启动（Delta Time 限制，保证高帧率流畅稳定）
+       * ===================================================================== */
+      let lastTimestamp = 0;
+
+      function gameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = function () {
+        initBackgroundDecor();
+        buildLevel();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
